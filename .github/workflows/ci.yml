@@ -24,20 +24,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pull-requests: read
+      contents: read
     outputs:
       code: ${{ steps.files.outputs.code }}
     steps:
+      # On a PR this checks out its merge commit; the first parent is the base branch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - id: files
         name: Look for files other than Markdown and LICENSE
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           code=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
-              --jq '.[] | .filename, (.previous_filename // empty)')
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
             grep -qvE '(\.md|^LICENSE)$' <<< "$files" || code=false
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
