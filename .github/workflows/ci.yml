@@ -6,9 +6,6 @@ on:
       - "**/*.md"
       - "LICENSE"
   pull_request:
-    paths-ignore:
-      - "**/*.md"
-      - "LICENSE"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,8 +17,36 @@ permissions:
   pull-requests: write # Comment test results on PRs
 
 jobs:
+  # ci-pass is required, so it must report on every PR. A PR that changes only
+  # Markdown or LICENSE skips the other jobs here instead of the whole workflow.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      # On a PR this checks out its merge commit; the first parent is the base branch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: files
+        name: Look for files other than Markdown and LICENSE
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+            grep -qvE '(\.md|^LICENSE)$' <<< "$files" || code=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   compile:
     name: Compile
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -136,7 +161,10 @@ jobs:
 
       - name: Publish test results
         uses: dorny/test-reporter@v1
-        if: success() || failure()
+        # A PR from a fork has a read-only token, which cannot create the report.
+        if: >-
+          (success() || failure()) && (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
         with:
           name: Test Results (${{ runner.os }})
           path: test-results.json
@@ -150,3 +178,20 @@ jobs:
             out/**
           if-no-files-found: warn
           retention-days: 14
+
+  # The one check the default branch requires.
+  # Jobs may be skipped only when the PR changes nothing but Markdown and LICENSE.
+  ci-pass:
+    name: ci-pass
+    if: always()
+    needs: [changes, compile, package, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check every job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<< "$RESULTS"
+          jq -e '.changes.result == "success" and (.changes.outputs.code as $code | del(.changes) | all(.[]; .result == "success" or ($code == "false" and .result == "skipped")))' <<< "$RESULTS"
