@@ -38,7 +38,7 @@ jobs:
         run: |
           code=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            files=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
             grep -qvE '(\.md|^LICENSE)$' <<< "$files" || code=false
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -161,7 +161,10 @@ jobs:
 
       - name: Publish test results
         uses: dorny/test-reporter@v1
-        if: success() || failure()
+        # A PR from a fork has a read-only token, which cannot create the report.
+        if: >-
+          (success() || failure()) && (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
         with:
           name: Test Results (${{ runner.os }})
           path: test-results.json
