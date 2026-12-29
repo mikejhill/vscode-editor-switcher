@@ -110,20 +110,20 @@
   "overrides": {
     "@vscode/test-cli": {
       "glob": "^14.0.5",
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.11"
     },
     "mocha": {
       "diff": "^8.0.3",
       "serialize-javascript": "^7.1.4",
       "glob": "^14.0.5",
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.11"
     },
     "test-exclude": {
       "glob": "^14.0.5",
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.11"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.11"
     },
     "zod": "^4.6.7"
   }
