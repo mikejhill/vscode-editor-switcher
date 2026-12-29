@@ -13,26 +13,29 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     uses: ./.github/workflows/release-common.yml
     with:
       version: ${{ inputs.version }}
-    secrets: inherit
 
   dry-run:
     name: Validate Dry Run
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Generating release notes needs it
     steps:
       # Checkout to pull publisher from package.json (avoid maintaining duplicate elsewhere)
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Download build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ${{ needs.build.outputs['artifact-name'] }}
 
@@ -65,9 +68,12 @@ jobs:
           echo "✅ GitHub release permissions verified"
 
       - name: Summarize results
+        env:
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ needs.build.outputs['release-notes'] }}
         run: |
           {
-            echo "### Release Notes (Dry Run for ${{ inputs.version }})";
+            echo "### Release Notes (Dry Run for $VERSION)";
             echo "";
-            cat "${{ needs.build.outputs['release-notes'] }}";
+            cat "$NOTES";
           } >> "$GITHUB_STEP_SUMMARY"
