@@ -22,7 +22,7 @@ on:
         value: ${{ jobs.build.outputs.version }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -34,10 +34,12 @@ jobs:
       version: ${{ steps.outputs.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: "npm"
@@ -99,10 +101,12 @@ jobs:
           NODE
 
       - name: Package VSIX
-        run: npm run package:vsix -- --no-git-tag-version --changelog-path CHANGELOG_RELEASE.md ${{ inputs.version }}
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: npm run package:vsix -- --no-git-tag-version --changelog-path CHANGELOG_RELEASE.md "$VERSION_INPUT"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: build-${{ inputs.version }}
           path: |
@@ -112,10 +116,11 @@ jobs:
 
       - name: Set outputs
         id: outputs
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
-          echo "artifact-name=build-${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          echo "artifact-name=build-$VERSION_INPUT" >> "$GITHUB_OUTPUT"
           VSIX_FILE=$(ls *.vsix)
           echo "vsix=$VSIX_FILE" >> "$GITHUB_OUTPUT"
           echo "release-notes=RELEASE_NOTES.md" >> "$GITHUB_OUTPUT"
-          VERSION="${{ inputs.version }}"
-          echo "version=${VERSION#v}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION_INPUT#v}" >> "$GITHUB_OUTPUT"
